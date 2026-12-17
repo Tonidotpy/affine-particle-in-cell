@@ -29,6 +29,7 @@
 struct ParcelsData {
     int toRemove;
     float mass;
+    float smoke;
     float2 position;
     float2 velocity;
     float2 cx;
@@ -41,11 +42,12 @@ struct ObstacleIndex {
 };
 
 struct ObstacleData {
-    bool isSmokeSource;
+    int isSmokeSource;
     float2 velocitySource;
     float smokeRateMultiplier;
     float smokeRate;
     float temperature;
+    int isSolid;
 };
 
 // --- Utilities --- //

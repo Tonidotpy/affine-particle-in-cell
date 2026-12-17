@@ -18,7 +18,10 @@ namespace FluidSimulationGPU
             public float smokeRateMultiplier;
             public float smokeRate;
             public float temperature;
+            public int isSolid;
         }
+        
+        public bool isSolid;
 
         public struct MeshData
         {
@@ -42,8 +45,6 @@ namespace FluidSimulationGPU
         public float smokeRate;        // Amount of smoke per second
         public float temperature = 25; // °C
 
-        public Vector3 Origin { get; set; }
-
         /// <summary>
         /// Get or set the temperature in K
         /// </summary>
@@ -60,7 +61,6 @@ namespace FluidSimulationGPU
         {
             mesh = GetComponent<MeshFilter>().mesh;
             meshRenderer = GetComponent<MeshRenderer>();
-            Origin = Vector2.zero;
         }
 
         public ObstacleData GetObstacleData()
@@ -72,6 +72,7 @@ namespace FluidSimulationGPU
                 smokeRateMultiplier = smokeRateMultiplier,
                 smokeRate = smokeRate,
                 temperature = Temperature, // !!! Use K instead of °C !!!
+                isSolid = isSolid ? 1 : 0
             };
         }
 
@@ -84,7 +85,7 @@ namespace FluidSimulationGPU
             Vector2[] vertices = new Vector2[localVertices.Length];
             for (int i = 0; i < localVertices.Length; ++i)
             {
-                vertices[i] = localToWorld.MultiplyPoint3x4(localVertices[i]) + Origin;
+                vertices[i] = localToWorld.MultiplyPoint3x4(localVertices[i]);
             }
 
             return new MeshData { vertices = vertices, triangles = triangles };

@@ -528,11 +528,10 @@ public class FluidGridMac {
                 float x = i - 0.5f;
                 float y = j;
 
+                // Faces with no parcel mass are reset so external forces cannot accumulate there
                 float m = GetCellEdgeValue(massEdgeU, x, y, Axis.X);
-                if (m > 0) {
-                    float u = GetCellEdgeValue(momentumU, x, y, Axis.X) / m;
-                    SetVelocity(velocityU, x, y, Axis.X, u);
-                }
+                float u = m > 0 ? GetCellEdgeValue(momentumU, x, y, Axis.X) / m : 0f;
+                SetVelocity(velocityU, x, y, Axis.X, u);
             }
         }
 
@@ -542,10 +541,8 @@ public class FluidGridMac {
                 float y = j - 0.5f;
 
                 float m = GetCellEdgeValue(massEdgeV, x, y, Axis.Y);
-                if (m > 0) {
-                    float v = GetCellEdgeValue(momentumV, x, y, Axis.Y) / m;
-                    SetVelocity(velocityV, x, y, Axis.Y, v);
-                }
+                float v = m > 0 ? GetCellEdgeValue(momentumV, x, y, Axis.Y) / m : 0f;
+                SetVelocity(velocityV, x, y, Axis.Y, v);
             }
         }
     }

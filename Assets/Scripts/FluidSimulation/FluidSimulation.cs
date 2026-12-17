@@ -30,6 +30,7 @@ public class FluidSimulation : MonoBehaviour
     // Update is called once per frame
     private void OnValidate()
     {
+#if UNITY_EDITOR
         if (!Application.isPlaying)
         {
             UnityEditor.EditorApplication.delayCall += () =>
@@ -41,5 +42,6 @@ public class FluidSimulation : MonoBehaviour
                 UpdateSimulationState();
             };
         }
+#endif
     }
 }

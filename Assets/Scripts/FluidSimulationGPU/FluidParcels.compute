@@ -239,7 +239,7 @@ void Advect(uint3 id : SV_DispatchThreadID) {
               k1 -= (1.0 + (1.0 - collisionDampingFactor)) * vn * normal;
           }
           // Slide tangentially and nudge slightly out of the solid cell
-          positionNext = p + k1 * dt + normal * 0.05;
+          positionNext = p + k1 * dt + normal * (0.5 * dt);
       } else {
           positionNext = p;
       }
@@ -308,64 +308,68 @@ void UpdateSmokeSources(uint3 id : SV_DispatchThreadID) {
     if (id.x >= gridResolution.x || id.y >= gridResolution.y) return;
     if (GetCellType(id.x, id.y) != CELL_TYPE_FLUID) return;
 
-    if (Random1(id.xy * (globalTime % dt)) >= 0.03) return;
-
-    bool isEdgeLeft = ((uint)cellType[id.xy].z & (1 << EDGE_LEFT_BIT_POS)) != 0;
-    bool isEdgeBottom = ((uint)cellType[id.xy].z & (1 << EDGE_BOTTOM_BIT_POS)) != 0;
-    bool isEdgeRight = ((uint)cellType[id.xy].z & (1 << EDGE_RIGHT_BIT_POS)) != 0;
-    bool isEdgeTop = ((uint)cellType[id.xy].z & (1 << EDGE_TOP_BIT_POS)) != 0;
-
-    int obstacleIndexLeft = cellType[ClampCoordinates(id.x - 1, id.y)].y;
-    int obstacleIndexBottom = cellType[ClampCoordinates(id.x, id.y - 1)].y;
-    int obstacleIndexRight = cellType[ClampCoordinates(id.x + 1, id.y)].y;
-    int obstacleIndexTop = cellType[ClampCoordinates(id.x, id.y + 1)].y;
+    // Spawn at a steady rate
+    if (Random1(id.xy + float2(globalTime * 17.3, globalTime * 31.7)) >= 0.02) return;
 
     int smokeContribution = 0;
     float2 velocityContribution = 0;
     float smokeRate = 0;
 
-    if (isEdgeLeft && obstacleIndexLeft >= 0) {
-        ObstacleData obstacle = obstacleData[obstacleIndexLeft];
-        if (obstacle.isSmokeSource && obstacle.velocitySource.x > 0) {
+    // 1. Check if this fluid cell overlaps a non-solid smoke source
+    int obstacleIndexHere = (int)cellType[id.xy].y;
+    if (obstacleIndexHere >= 0) {
+        ObstacleData obstacle = obstacleData[obstacleIndexHere];
+        if (obstacle.isSmokeSource) {
             smokeRate += obstacle.smokeRate * obstacle.smokeRateMultiplier;
             velocityContribution += obstacle.velocitySource;
             ++smokeContribution;
         }
     }
-    if (isEdgeBottom && obstacleIndexBottom >= 0) {
-        ObstacleData obstacle = obstacleData[obstacleIndexBottom];
-        if (obstacle.isSmokeSource && obstacle.velocitySource.y > 0) {
-            smokeRate += obstacle.smokeRate * obstacle.smokeRateMultiplier;
-            velocityContribution += obstacle.velocitySource;
+
+    // 2. Also support solid surface emitters on outward-facing edges
+    if (smokeContribution == 0) {
+        bool isEdgeLeft   = ((uint)cellType[id.xy].z & (1 << EDGE_LEFT_BIT_POS)) != 0;
+        bool isEdgeBottom = ((uint)cellType[id.xy].z & (1 << EDGE_BOTTOM_BIT_POS)) != 0;
+        bool isEdgeRight  = ((uint)cellType[id.xy].z & (1 << EDGE_RIGHT_BIT_POS)) != 0;
+        bool isEdgeTop    = ((uint)cellType[id.xy].z & (1 << EDGE_TOP_BIT_POS)) != 0;
+
+        int obstacleIndexLeft   = (int)cellType[ClampCoordinates(id.x - 1, id.y)].y;
+        int obstacleIndexBottom = (int)cellType[ClampCoordinates(id.x, id.y - 1)].y;
+        int obstacleIndexRight  = (int)cellType[ClampCoordinates(id.x + 1, id.y)].y;
+        int obstacleIndexTop    = (int)cellType[ClampCoordinates(id.x, id.y + 1)].y;
+
+        if (isEdgeLeft && obstacleIndexLeft >= 0 && obstacleData[obstacleIndexLeft].isSmokeSource && obstacleData[obstacleIndexLeft].velocitySource.x > 0) {
+            smokeRate += obstacleData[obstacleIndexLeft].smokeRate * obstacleData[obstacleIndexLeft].smokeRateMultiplier;
+            velocityContribution += obstacleData[obstacleIndexLeft].velocitySource;
             ++smokeContribution;
         }
-    }
-    if (isEdgeRight && obstacleIndexRight >= 0) {
-        ObstacleData obstacle = obstacleData[obstacleIndexRight];
-        if (obstacle.isSmokeSource && obstacle.velocitySource.x < 0) {
-            smokeRate += obstacle.smokeRate * obstacle.smokeRateMultiplier;
-            velocityContribution += obstacle.velocitySource;
+        if (isEdgeBottom && obstacleIndexBottom >= 0 && obstacleData[obstacleIndexBottom].isSmokeSource && obstacleData[obstacleIndexBottom].velocitySource.y > 0) {
+            smokeRate += obstacleData[obstacleIndexBottom].smokeRate * obstacleData[obstacleIndexBottom].smokeRateMultiplier;
+            velocityContribution += obstacleData[obstacleIndexBottom].velocitySource;
             ++smokeContribution;
         }
-    }
-    if (isEdgeTop && obstacleIndexTop >= 0) {
-        ObstacleData obstacle = obstacleData[obstacleIndexTop];
-        if (obstacle.isSmokeSource && obstacle.velocitySource.y < 0) {
-            smokeRate += obstacle.smokeRate * obstacle.smokeRateMultiplier;
-            velocityContribution += obstacle.velocitySource;
+        if (isEdgeRight && obstacleIndexRight >= 0 && obstacleData[obstacleIndexRight].isSmokeSource && obstacleData[obstacleIndexRight].velocitySource.x < 0) {
+            smokeRate += obstacleData[obstacleIndexRight].smokeRate * obstacleData[obstacleIndexRight].smokeRateMultiplier;
+            velocityContribution += obstacleData[obstacleIndexRight].velocitySource;
+            ++smokeContribution;
+        }
+        if (isEdgeTop && obstacleIndexTop >= 0 && obstacleData[obstacleIndexTop].isSmokeSource && obstacleData[obstacleIndexTop].velocitySource.y < 0) {
+            smokeRate += obstacleData[obstacleIndexTop].smokeRate * obstacleData[obstacleIndexTop].smokeRateMultiplier;
+            velocityContribution += obstacleData[obstacleIndexTop].velocitySource;
             ++smokeContribution;
         }
     }
 
     if (smokeContribution > 0) {
+        float spawnProb = saturate(1.5 * dt);
+        if(Random1(id.xy + float2(globalTime * 17.3, globalTime * 31.7)) >= spawnProb) return;
+
         uint index = 0;
         InterlockedAdd(parcelsToRemove[1], 1, index);
 
         if (index < powerOfTwoCount) {
-            float angle = Random1(velocityContribution * id.xy) * 2 * PI;
-            float2 direction = float2(cos(angle), sin(angle));
-            // float2 offset = (Random2(id.xy + velocityContribution) - 0.5) * 0.9;
-            float2 offset = direction * Random1(id.xy + velocityContribution);
+            float2 seed = id.xy + float2(globalTime * 13.1, globalTime * 29.7);
+            float2 offset = float2(Random1(seed) - 0.5, Random1(seed + 19.3) - 0.5) * 0.8;
             float2 position = id.xy + offset;
             float2 velocity = velocityContribution / smokeContribution;
             float mass = smokeRate / smokeContribution;
