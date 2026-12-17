@@ -144,7 +144,7 @@ void TransferVelocities(uint3 id : SV_DispatchThreadID) {
         }
     }
 
-    parcelsData[id.x].velocity = v * velocityDampingMultiplier;
+    parcelsData[id.x].velocity = v;
 }
 
 [numthreads(64,1,1)]
@@ -212,7 +212,6 @@ void Advect(uint3 id : SV_DispatchThreadID) {
     // RK4 implementation
     float2 dp = (dt / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4);
     float dpLength = length(dp);
-    if (dpLength == 0) { return; }
 
     // This adds dissipation but simplify collisions but it does not
     // happen that frequently. The magnitude usually seats between 0 and 1
@@ -249,7 +248,8 @@ void Advect(uint3 id : SV_DispatchThreadID) {
           positionNext = p;
       }
     }
-    parcelsData[id.x].velocity = k1;
+    // Parcels move with the full flow; damping only affects the velocity they carry back to the grid
+    parcelsData[id.x].velocity = k1 * velocityDampingMultiplier;
     parcelsData[id.x].position = positionNext;
 
     // Mark the Parcel as 'to be removed' if outside of the Grid boundaries but
@@ -308,8 +308,8 @@ void UpdateSmokeSources(uint3 id : SV_DispatchThreadID) {
     if (id.x >= gridResolution.x || id.y >= gridResolution.y) return;
     if (GetCellType(id.x, id.y) != CELL_TYPE_FLUID) return;
 
-    // Spawn at a steady rate
-    if (Random1(id.xy + float2(globalTime * 17.3, globalTime * 31.7)) >= 0.02) return;
+    // Spawn at a steady rate per second of simulated time (0.02 per step at 60 steps per second)
+    if (Random1(id.xy + float2(globalTime * 17.3, globalTime * 31.7)) >= saturate(1.2 * dt)) return;
 
     int smokeContribution = 0;
     float2 velocityContribution = 0;
@@ -361,9 +361,6 @@ void UpdateSmokeSources(uint3 id : SV_DispatchThreadID) {
     }
 
     if (smokeContribution > 0) {
-        float spawnProb = saturate(1.5 * dt);
-        if(Random1(id.xy + float2(globalTime * 17.3, globalTime * 31.7)) >= spawnProb) return;
-
         uint index = 0;
         InterlockedAdd(parcelsToRemove[1], 1, index);
 

@@ -101,7 +101,7 @@ public class FluidTest : MonoBehaviour {
         isMouseLeftHeld = InputHelper.IsMouseHeld(MouseButton.Left);
         bool isMouseRightHeld = InputHelper.IsMouseHeld(MouseButton.Right);
         float mouseScrollDelta = InputHelper.MouseScrollDelta.y;
-        float mouseInputRadius = simulationRenderer.inputRadius / simulationRenderer.CellSize;
+        float mouseInputRadius = simulationRenderer.inputRadius;
 
         if (InputHelper.IsKeyDownThisFrame(KeyCode.Tab)) {
             simulationRenderer.CycleVisualizationMode(InputHelper.ShiftIsHeld);
@@ -147,7 +147,7 @@ public class FluidTest : MonoBehaviour {
                 Vector2 mouseDelta = mousePosition - mousePositionOld;
                 Vector2 pos = mousePosition + Random.insideUnitCircle * mouseInputRadius;
                 Vector2 vel = mouseDelta * velocityStrenght;
-                parcels.AddParcel(simulation.Grid, simulationRenderer.WorldToCellCenter(pos), vel);
+                parcels.AddParcel(simulation.Grid, simulationRenderer.WorldToGrid(pos), vel);
             }
             else {
                 for (int i = 0; i < parcels.count; ++i) {
@@ -161,7 +161,7 @@ public class FluidTest : MonoBehaviour {
                         float massDelta = weight * smokeAmount;
                         float mass = parcels.mass[i];
                         mass += InputHelper.ShiftIsHeld ? -massDelta : massDelta;
-                        parcels.mass[i] = Mathf.Max(1f, mass);
+                        parcels.mass[i] = Mathf.Max(0f, mass);
                     }
                 }
             }

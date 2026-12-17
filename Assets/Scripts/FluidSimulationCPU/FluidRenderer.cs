@@ -118,10 +118,18 @@ public class FluidRenderer : MonoBehaviour {
     /// <param name="position">Coordinate in world space</param>
     /// <returns>Converted coordinates in Grid space</returns>
     public Vector2Int WorldToCellCenter(Vector2 position) {
+        return Vector2Int.RoundToInt(WorldToGrid(position));
+    }
+
+    /// <summary>
+    /// Convert coordinates from the Unity world reference system to continuous
+    /// coordinates in the fluid Grid reference system.
+    /// </summary>
+    public Vector2 WorldToGrid(Vector2 position) {
         Vector2 cell = position / CellSize;
         cell.x += (grid.width - 1) * 0.5f;
         cell.y += (grid.height - 1) * 0.5f;
-        return Vector2Int.RoundToInt(cell);
+        return cell;
     }
 
     /// <summary>

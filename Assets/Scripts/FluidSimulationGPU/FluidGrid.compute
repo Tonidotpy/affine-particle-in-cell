@@ -738,9 +738,11 @@ void PreparePressureSolver(uint3 id : SV_DispatchThreadID) {
 
 [numthreads(64,1,1)]
 void RunPressureSolver(uint3 id : SV_DispatchThreadID) {
-    if (id.x >= (resolution.x * resolution.y / 2)) return;
+    if (id.x >= (resolution.x * resolution.y + 1) / 2) return;
 
     uint2 cell = GetCheckerboardCellCoordinates(id.x, solverPassIndex, resolution);
+    // With an odd cell count the last thread of the second pass falls outside the Grid
+    if (cell.y >= resolution.y) return;
     // debugMap[cell] = solverPassIndex;
 
     uint index = cell.y * resolution.x + cell.x;
@@ -878,7 +880,7 @@ void UpdateObstacles(uint3 id : SV_DispatchThreadID) {
                 uint type = (obstacleData[i].isSolid != 0) ? CELL_TYPE_SOLID : CELL_TYPE_FLUID;
                 if (type == CELL_TYPE_SOLID) ++solidInCell;
                 cellType[id.xy] = float4(type, i, 0, 0);
-                temperature += obstacleData[i].temperature;           ++obstacleInCell;
+                temperature += obstacleData[i].temperature;
             }
         }
     }
@@ -1021,11 +1023,14 @@ void EnforceSolidBoundaryConditions(uint3 id : SV_DispatchThreadID) {
     bool isSolidTop    = GetCellType(id.x, id.y + 1) == CELL_TYPE_SOLID;
     bool isSolidRight  = GetCellType(id.x + 1, id.y) == CELL_TYPE_SOLID;
 
+    // Tangential damping tuned as 0.2 per call at 60 steps per second
+    float tangentialDamping = pow(0.2, dt * 60.0);
+
     float2 v = velocityMap[id.xy];
     if (isSolid || isSolidLeft)   v.x = 0;  // only the normal component of each face
     if (isSolid || isSolidBottom) v.y = 0;
-    if (!isSolid && !isSolidLeft && (isSolidTop || isSolidBottom))   v.x *= 0.2;
-    if (!isSolid && !isSolidBottom && (isSolidLeft || isSolidRight)) v.y *= 0.2;
+    if (!isSolid && !isSolidLeft && (isSolidTop || isSolidBottom))   v.x *= tangentialDamping;
+    if (!isSolid && !isSolidBottom && (isSolidLeft || isSolidRight)) v.y *= tangentialDamping;
 
     velocityMap[id.xy] = v;
 }

@@ -130,6 +130,8 @@ namespace FluidSimulationGPU
 
             Setup(parcels);
             ComputeHelper.Dispatch(compute, width, height, ComputeKernel.Init);
+            // Create and bind the obstacle buffers before the first simulation step reads them
+            UpdateObstacles();
         }
 
         public void Setup(FluidParcelsManager parcels)
@@ -350,7 +352,7 @@ namespace FluidSimulationGPU
             for (int i = 0; i < iterations * 2; ++i)
             {
                 compute.SetInt("solverPassIndex", i % 2);
-                ComputeHelper.Dispatch(compute, resolution.x * resolution.y / 2, ComputeKernel.RunPressureSolver);
+                ComputeHelper.Dispatch(compute, (resolution.x * resolution.y + 1) / 2, ComputeKernel.RunPressureSolver);
             }
         }
 
@@ -500,7 +502,7 @@ namespace FluidSimulationGPU
 
         public void ReleaseTextures()
         {
-            ComputeHelper.Release(pressureSolverData, obstacleIndices, obstacleVertices, obstacleTriangles, p2gCenterData,
+            ComputeHelper.Release(pressureSolverData, obstacleData, obstacleIndices, obstacleVertices, obstacleTriangles, p2gCenterData,
                                   p2gEdgeDataX, p2gEdgeDataY, p2gReductionStart, p2gReductionEnd);
             ComputeHelper.Release(debugMap, cellType, velocityMap, velocityMapAdvected, pressureMap, smokeMap,
                                   smokeMapAdvected, edgeMassMap, edgeMomentumMap);

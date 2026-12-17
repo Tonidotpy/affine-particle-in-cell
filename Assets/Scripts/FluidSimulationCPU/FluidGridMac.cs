@@ -149,8 +149,14 @@ public class FluidGridMac {
     /// </summary>
     public float TemperatureBuoyancyMultiplier { get; set; }
 
-    public float MaxVelocity =>
-        Mathf.Max(velocityU.Cast<float>().Select(Mathf.Abs).Max(), velocityV.Cast<float>().Select(Mathf.Abs).Max());
+    public float MaxVelocity {
+        get {
+            float max = 0f;
+            foreach (float u in velocityU) max = Mathf.Max(max, Mathf.Abs(u));
+            foreach (float v in velocityV) max = Mathf.Max(max, Mathf.Abs(v));
+            return max;
+        }
+    }
 
     public FluidGridMac(int width, int height) {
         this.width = width;
@@ -182,10 +188,40 @@ public class FluidGridMac {
         SetExternalBoundaries();
     }
 
+    bool appliedCloseLeftEdge, appliedCloseBottomEdge, appliedCloseRightEdge, appliedCloseTopEdge;
+
+    /// <summary>
+    /// Apply changes of the close edge flags: reopen edges turned off and close edges turned on
+    /// </summary>
+    public void UpdateExternalBoundaries() {
+        if (closeLeftEdge == appliedCloseLeftEdge && closeBottomEdge == appliedCloseBottomEdge &&
+            closeRightEdge == appliedCloseRightEdge && closeTopEdge == appliedCloseTopEdge)
+            return;
+
+        for (int i = 0; i < width; ++i) {
+            if (appliedCloseBottomEdge && !closeBottomEdge)
+                cellType[i, 0] = CellType.Fluid;
+            if (appliedCloseTopEdge && !closeTopEdge)
+                cellType[i, height - 1] = CellType.Fluid;
+        }
+        for (int j = 0; j < height; ++j) {
+            if (appliedCloseLeftEdge && !closeLeftEdge)
+                cellType[0, j] = CellType.Fluid;
+            if (appliedCloseRightEdge && !closeRightEdge)
+                cellType[width - 1, j] = CellType.Fluid;
+        }
+        SetExternalBoundaries();
+    }
+
     /// <summary>
     /// Set Grid boundaries as solid Cells
     /// </summary>
     void SetExternalBoundaries() {
+        appliedCloseLeftEdge = closeLeftEdge;
+        appliedCloseBottomEdge = closeBottomEdge;
+        appliedCloseRightEdge = closeRightEdge;
+        appliedCloseTopEdge = closeTopEdge;
+
         // Treat borders as solid
         for (int i = 0; i < width; ++i) {
             if (closeBottomEdge)
@@ -700,7 +736,7 @@ public class FluidGridMac {
 
                     CellType rightType = GetCellType(i, j);
                     CellType leftType = GetCellType(i - 1, j);
-                    if (leftType == CellType.Fluid || rightType == CellType.Fluid) {
+                    if (leftType == CellType.Fluid && rightType == CellType.Fluid) {
                         float u = GetCellEdgeValue(velocityU, x, y, Axis.X);
                         u += a.x * dt;
                         SetVelocity(velocityU, x, y, Axis.X, u);
@@ -716,7 +752,7 @@ public class FluidGridMac {
 
                     CellType topType = GetCellType(i, j);
                     CellType bottomType = GetCellType(i, j - 1);
-                    if (bottomType == CellType.Fluid || topType == CellType.Fluid) {
+                    if (bottomType == CellType.Fluid && topType == CellType.Fluid) {
                         float v = GetCellEdgeValue(velocityV, x, y, Axis.Y);
                         v += a.y * dt;
                         SetVelocity(velocityV, x, y, Axis.Y, v);
@@ -864,8 +900,8 @@ public class FluidGridMac {
 
         int w = map.GetLength(0);
         int h = map.GetLength(1);
-        float x = Mathf.Clamp(position.x, 0, w - 2);
-        float y = Mathf.Clamp(position.y, 0, h - 2);
+        float x = Mathf.Clamp(position.x, 0, w - 1);
+        float y = Mathf.Clamp(position.y, 0, h - 1);
 
         float left = Mathf.Floor(x + xOff) - xOff;
         float bottom = Mathf.Floor(y + yOff) - yOff;

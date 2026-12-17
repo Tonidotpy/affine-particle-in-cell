@@ -127,30 +127,32 @@ public class FluidSimulation {
     /// </summary>
     public void RunStep() {
         UpdateGridParameters();
+        // Evaluate once so every stage of the step uses the same dt
+        float dt = timeStep;
 
         grid.TransferParcelsData(parcels);
 
         // DEPRECATED: Buoyancy forces due to temperature difference
         // Add buoyancy forces -> fluid has non-zero divergence
-        // grid.AddBuoyancyForce(timeStep);
+        // grid.AddBuoyancyForce(dt);
 
         // Add forces -> fluid has non-zero divergence (replaced by buoyancy)
         externalAccelerations[0] = Gravity;
-        grid.AddExternalBodyForce(externalAccelerations, timeStep);
+        grid.AddExternalBodyForce(externalAccelerations, dt);
 
         // Remove divergence based on pressure difference -> fluid becomes divergence free again
-        grid.SolvePressure(solverIterations, timeStep);
-        grid.UpdateVelocities(timeStep);
+        grid.SolvePressure(solverIterations, dt);
+        grid.UpdateVelocities(dt);
 
         // Advect quantities -> fluid MUST BE divergence free
         parcels.TransferGridData(grid);
         parcels.UpdateAffineState(grid);
-        parcels.Advect(grid, timeStep);
+        parcels.Advect(grid, dt);
 
         // DEPRECATED: Grid advection
-        // grid.AdvectVelocities(timeStep);
-        // grid.AdvectTemperature(timeStep);
-        // grid.AdvectSmoke(timeStep);
+        // grid.AdvectVelocities(dt);
+        // grid.AdvectTemperature(dt);
+        // grid.AdvectSmoke(dt);
     }
 
     void UpdateGridParameters() {
@@ -158,6 +160,7 @@ public class FluidSimulation {
         grid.closeBottomEdge = CloseBottomEdge;
         grid.closeRightEdge = CloseRightEdge;
         grid.closeTopEdge = CloseTopEdge;
+        grid.UpdateExternalBoundaries();
 
         grid.Density = fluidDensity;
         grid.AmbientTemperature = ambientTemperature;

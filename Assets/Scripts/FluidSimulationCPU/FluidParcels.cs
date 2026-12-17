@@ -19,14 +19,15 @@ public class FluidParcels {
     public Vector2[] cx;
     public Vector2[] cy;
 
-    public FluidParcels(int count) {
-        this.count = count;
-        mass = new float[count];
-        position = new Vector2[count];
-        velocity = new Vector2[count];
-        temperature = new float[count];
-        cx = new Vector2[count];
-        cy = new Vector2[count];
+    public FluidParcels(int capacity) {
+        count = 0;
+        capacity = Math.Max(capacity, 1);
+        mass = new float[capacity];
+        position = new Vector2[capacity];
+        velocity = new Vector2[capacity];
+        temperature = new float[capacity];
+        cx = new Vector2[capacity];
+        cy = new Vector2[capacity];
     }
 
     public void RemoveParcel(int index) {
